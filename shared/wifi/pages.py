@@ -1,9 +1,11 @@
-# HTML for the WiFi setup portal only. Handlers import these strings; this file does not speak HTTP or WiFi.
+# HTML for the WiFi setup portal only. Handlers import these strings;
+# this file does not speak HTTP or WiFi.
 
 
-# Wrap a body snippet in a full HTML document. Used for short status pages (success, error, 404).
+# Wrap a body snippet in a full HTML document.
+# Used for short status pages (success, error, 404).
 def document(body):
-    return """
+    return f"""
             <!DOCTYPE html>
             <html lang="en">
                 <head>
@@ -13,13 +15,14 @@ def document(body):
                     <link rel="icon" href="data:,">
                 </head>
                 <body>
-                    {0}
+                    {body}
                 </body>
             </html>
-        """.format(body)
+        """
 
 
-# Start of the network-picker page: heading and opening of the POST form. SSID rows are sent next.
+# Start of the network-picker page: heading and opening of the POST form.
+# SSID rows are sent next.
 def form_head():
     return """
             <!DOCTYPE html>
@@ -38,9 +41,9 @@ def form_head():
 
 # One scanned network as a radio button the user can select.
 def ssid_radio(ssid):
-    return """
-                        <p><input type="radio" name="ssid" value="{0}" id="{0}"><label for="{0}">&nbsp;{0}</label></p>
-            """.format(ssid)
+    return f"""
+                        <p><input type="radio" name="ssid" value="{ssid}" id="{ssid}"><label for="{ssid}">&nbsp;{ssid}</label></p>
+            """
 
 
 # Password field, submit button, and closing tags for the network-picker page.
@@ -64,20 +67,20 @@ def ssid_required():
 
 # Shown after the station radio has joined the chosen network.
 def connect_success(ssid, ip):
-    return """
+    return f"""
                     <p>Successfully connected to</p>
-                    <h1>{0}</h1>
-                    <p>IP address: {1}</p>
-                """.format(ssid, ip)
+                    <h1>{ssid}</h1>
+                    <p>IP address: {ip}</p>
+                """
 
 
 # Shown when join was attempted but the radio did not get an IP in time.
 def connect_failure(ssid):
-    return """
+    return f"""
                     <p>Could not connect to</p>
-                    <h1>{0}</h1>
+                    <h1>{ssid}</h1>
                     <p>Go back and try again!</p>
-                """.format(ssid)
+                """
 
 
 # Shown when the POST body has no ssid= and password= fields.

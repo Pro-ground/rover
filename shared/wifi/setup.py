@@ -1,7 +1,6 @@
 # credentials: saved router passwords, so connect() can try networks already in range.
-from . import credentials
 # portal: setup website used when no saved network works.
-from . import portal
+from . import credentials, portal
 
 
 # Try saved networks that are currently visible; if none work, start the setup portal.
@@ -13,5 +12,5 @@ def connect(radio, ap_ssid, ap_password, reboot=True, debug=False):
         if ssid in profiles:
             if radio.try_join(ssid, profiles[ssid]):
                 return
-    print('Could not connect to any WiFi network. Starting the configuration portal...')
+    print("Could not connect to any WiFi network. Starting the configuration portal...")
     portal.serve(radio, ap_ssid, ap_password, reboot=reboot, debug=debug)

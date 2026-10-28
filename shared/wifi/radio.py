@@ -1,8 +1,8 @@
-# network: MicroPython WiFi driver; STA_IF is "join a router", AP_IF is "become a hotspot".
-import network
 # time: delay between polls while waiting for the station radio to get an IP.
 import time
 
+# network: MicroPython WiFi driver; STA_IF is "join a router", AP_IF is "become a hotspot".
+import network
 
 # WPA2-PSK; the numeric mode the access-point interface expects.
 AUTH_WPA2_PSK = 3
@@ -11,7 +11,6 @@ AUTH_WPA2_PSK = 3
 # Owns the two WiFi interfaces for the life of the firmware. This is stateful on purpose:
 # the STA and AP objects must stay the same ones we activated at boot.
 class Radio:
-
     # Open the station radio immediately so we can scan and join. AP stays off until setup needs a hotspot.
     def __init__(self):
         # Station interface: the radio used to connect TO an existing router.
@@ -31,15 +30,15 @@ class Radio:
 
     # Ask the station radio to join one network and wait up to ~10 seconds for an IP.
     def try_join(self, ssid, password):
-        print('Trying to connect to:', ssid)
+        print("Trying to connect to:", ssid)
         self.wlan_sta.connect(ssid, password)
         for _ in range(100):
             if self.wlan_sta.isconnected():
-                print('\nConnected! Network information:', self.wlan_sta.ifconfig())
+                print("\nConnected! Network information:", self.wlan_sta.ifconfig())
                 return True
-            print('.', end='')
+            print(".", end="")
             time.sleep_ms(100)
-        print('\nConnection failed!')
+        print("\nConnection failed!")
         self.wlan_sta.disconnect()
         return False
 

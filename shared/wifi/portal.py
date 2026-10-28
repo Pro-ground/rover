@@ -1,16 +1,16 @@
 # machine: reboot the board after WiFi is configured, if policy asked for a reset.
-import machine
 # socket: TCP server on port 80 for the setup website.
 import socket
+
 # time: pause before reboot, and a short wait after a configure response.
 import time
 
+import machine
+
 # credentials: save a working SSID/password after the form succeeds.
-from . import credentials
 # http: read/parse/send HTTP without this file knowing percent-encoding details.
-from . import http
 # pages: HTML fragments for the form and status messages.
-from . import pages
+from . import credentials, http, pages
 
 
 # Open a WPA2 hotspot and serve the setup website until a station connection succeeds.
@@ -21,15 +21,22 @@ def serve(radio, ap_ssid, ap_password, reboot=True, debug=False):
     server_socket.close()
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server_socket.bind(('', 80))
+    server_socket.bind(("", 80))
     server_socket.listen(1)
-    print('Connect to', ap_ssid, 'with the password', ap_password, 'and access the captive portal at', radio.ap_ip())
+    print(
+        "Connect to",
+        ap_ssid,
+        "with the password",
+        ap_password,
+        "and access the captive portal at",
+        radio.ap_ip(),
+    )
     # One client at a time: accept HTTP, route it, then close. Exit the loop by returning on error.
     while True:
         if radio.is_connected():
             radio.stop_ap()
             if reboot:
-                print('The device will reboot in 5 seconds.')
+                print("The device will reboot in 5 seconds.")
                 time.sleep(5)
                 machine.reset()
         client, addr = server_socket.accept()
@@ -52,9 +59,9 @@ def _handle_client(client, radio, debug):
     if debug:
         print(http.url_decode(request, debug))
     url = http.path_from_request(request)
-    if url == '':
+    if url == "":
         _handle_root(client, radio)
-    elif url == 'configure':
+    elif url == "configure":
         _handle_configure(client, request, radio, debug)
     else:
         http.send_response(client, pages.not_found(), 404)
