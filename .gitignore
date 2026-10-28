@@ -1,0 +1,23 @@
+# Local Python environment (recreate with pip/uv; do not commit)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Ruff cache
+.ruff_cache/
+
+# MicroPython firmware images (large; keep on disk, flash locally)
+*.bin
+
+# Compiled bytecode for the boards
+*.mpy
+
+# Credentials copied off a device
+wifi.dat
+
+# Editor and OS leftovers
+*.bak
+.DS_Store
+Thumbs.db
