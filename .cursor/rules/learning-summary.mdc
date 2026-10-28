@@ -1,0 +1,27 @@
+---
+description: After every code change, add a concise Learning section on the principles behind the work
+alwaysApply: true
+---
+
+# Learning section after code changes
+
+This repo is a learning project. After completing any code change, end the reply with a distinct section titled **Learning**.
+
+In that section:
+
+1. Name the core architectural or engineering principles behind the change (e.g. Memory Buffering, Socket Lifecycles, Concurrency Models).
+2. Explain those principles in plain language. Abstract away language-specific syntax.
+3. Keep it a concise, scannable summary — not a tutorial.
+4. Rank order principles by importance.
+
+Do this after the change is done, not instead of the usual summary of what changed.
+
+## Example
+
+```markdown
+## Learning
+
+**Socket Lifecycles** — A connection is a resource with a start, an active period, and a close. Own the close on every path (success, error, cancel) so the peer and OS do not keep a half-open socket.
+
+**Backpressure** — If you read faster than you can process, you must pause or drop. A buffer without a bound grows until memory fails.
+```

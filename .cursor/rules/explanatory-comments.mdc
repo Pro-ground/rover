@@ -1,0 +1,43 @@
+---
+description: Comment each import and code block with a simple explanation that does not assume prior knowledge
+alwaysApply: true
+---
+
+# Explanatory comments on imports and blocks
+
+This is a learning project. When writing or editing source files, put a short comment **immediately above** each import and each code block that says what that import or block does.
+
+## What to comment
+
+- **Each import** (or import group from the same module): what the package or symbol is for, in this file.
+- **Each code block**: a function, class, method, or distinct logical section (setup, connect, loop, error handling, cleanup). Not every individual line or one-line `if`.
+
+## How to write them
+
+- Simple and direct. One or two sentences.
+- Do not assume knowledge: say what the thing *is* and *why it is here*, not just its name restated.
+- Prefer "what it does" over implementation trivia.
+- Do not narrate syntax (`# this is a for loop`).
+- Do not add comments to files you are not already changing.
+
+## Examples
+
+```python
+# ❌ BAD — restates the name, assumes the reader knows sockets
+import socket
+
+# ✅ GOOD — says what the package is for
+# socket: the standard library for opening network connections (TCP/UDP).
+import socket
+
+
+# ❌ BAD — describes syntax, not purpose
+# Define a function
+def connect():
+    ...
+
+# ✅ GOOD — says what the block does
+# Open a TCP connection to the rover and return it, or raise if the device is unreachable.
+def connect():
+    ...
+```
