@@ -10,7 +10,8 @@ import machine
 # credentials: save a working SSID/password after the form succeeds.
 # http: read/parse/send HTTP without this file knowing percent-encoding details.
 # pages: HTML fragments for the form and status messages.
-from . import credentials, http, pages
+# status_led: resume blinking if a form join failed and turned the LED off.
+from . import credentials, http, pages, status_led
 
 
 # Open a WPA2 hotspot and serve the setup website until a station connection succeeds.
@@ -39,6 +40,8 @@ def serve(radio, ap_ssid, ap_password, reboot=True, debug=False):
                 print("The device will reboot in 5 seconds.")
                 time.sleep(5)
                 machine.reset()
+        else:
+            status_led.blink()
         client, addr = server_socket.accept()
         try:
             _handle_client(client, radio, debug)

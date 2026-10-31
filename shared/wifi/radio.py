@@ -4,6 +4,9 @@ import time
 # network: MicroPython WiFi driver; STA_IF is "join a router", AP_IF is "become a hotspot".
 import network
 
+# status_led: blue GPIO 2 LED — solid when joined, blink in setup, off otherwise.
+from . import status_led
+
 # WPA2-PSK; the numeric mode the access-point interface expects.
 AUTH_WPA2_PSK = 3
 
@@ -20,6 +23,7 @@ class Radio:
         self.wlan_ap = network.WLAN(network.AP_IF)
         # Prevents the device from automatically trying to connect to the last saved network without first going through the steps defined in the code.
         self.wlan_sta.disconnect()
+        status_led.off()
 
     # Nearby network names as UTF-8 strings. Used to match saved passwords and to fill the portal form.
     def scan_ssids(self):
@@ -35,6 +39,7 @@ class Radio:
         for _ in range(100):
             if self.wlan_sta.isconnected():
                 print("\nConnected! Network information:", self.wlan_sta.ifconfig())
+                status_led.on()
                 return True
             print(".", end="")
             time.sleep_ms(100)
@@ -46,6 +51,7 @@ class Radio:
     def disconnect(self):
         if self.wlan_sta.isconnected():
             self.wlan_sta.disconnect()
+        status_led.off()
 
     # True when the station interface has an IP from a router.
     def is_connected(self):
@@ -63,6 +69,7 @@ class Radio:
     def start_ap(self, ssid, password, authmode=AUTH_WPA2_PSK):
         self.wlan_ap.active(True)
         self.wlan_ap.config(essid=ssid, password=password, authmode=authmode)
+        status_led.blink()
 
     # Turn the setup hotspot off after the station has joined a real network.
     def stop_ap(self):
