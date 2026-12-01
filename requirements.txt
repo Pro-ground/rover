@@ -1,0 +1,4 @@
+# Packages for the project virtualenv. PlatformIO is a separate install.
+aiohttp
+esptool
+mpremote

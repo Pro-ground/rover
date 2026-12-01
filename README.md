@@ -123,12 +123,12 @@ Reset the board, open the monitor again, and enter the network.
 
 ### Controller toolchain
 
-The controller uses `esptool` and `mpremote` from the project virtualenv, not PlatformIO. From the repository root:
+The controller uses `esptool` and `mpremote` from the project virtualenv, not PlatformIO. `requirements.txt` also includes the control page. From the repository root:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install esptool mpremote
+pip install -r requirements.txt
 ```
 
 Find the controller’s port, then point `PORT` at it:
@@ -192,10 +192,10 @@ After deploy, reset the board. It will run `/main.py` from flash on every boot. 
 
 The laptop page shows the camera stream and drives while a key, an on-screen button, or an Xbox control is held. Releasing them stops the rover. Closing the tab does too. The controller also stops if no speed packet arrives for about a quarter of a second.
 
-Install the page's library once, into the project virtualenv from the repository root:
+The control page uses the same virtualenv as the controller tools. If `requirements.txt` was not installed with that venv, run this from the repository root:
 
 ```bash
-.venv/bin/pip install aiohttp
+.venv/bin/pip install -r requirements.txt
 ```
 
 Both boards join the same network as the laptop. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. Then:
