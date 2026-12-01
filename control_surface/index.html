@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rover</title>
+  <!-- One screen: the camera on top, hold-to-drive controls under it. -->
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      color: #1c1c1c;
+      background: #f4f4f4;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      margin: 0 0 8px;
+    }
+    #status {
+      min-height: 1.4em;
+      margin: 0 0 12px;
+    }
+    img {
+      display: block;
+      width: 100%;
+      min-height: 240px;
+      background: #111;
+    }
+    .pad {
+      display: grid;
+      gap: 8px;
+      max-width: 360px;
+      margin-top: 12px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      font: inherit;
+      padding: 16px;
+      border: 1px solid #888;
+      background: #fff;
+    }
+    button:active {
+      background: #d9d9d9;
+    }
+    p.hint {
+      max-width: 40rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Rover</h1>
+    <p id="status" role="status">connecting</p>
+    <img id="camera" alt="Rover camera" src="{{stream_url}}">
+    <div class="pad">
+      <button type="button" data-direction="forward">Forward</button>
+      <div class="row">
+        <button type="button" data-direction="left">Left</button>
+        <button type="button" data-direction="back">Back</button>
+        <button type="button" data-direction="right">Right</button>
+      </div>
+    </div>
+    <p class="hint">
+      Hold a key, a button, or the left stick to drive. Releasing it stops.
+      W S A D or the arrow keys, and the d-pad, are full speed.
+      Space or Xbox B stops while held.
+      Press any pad button once if the stick does nothing; the browser hides the pad until then.
+    </p>
+  </main>
+  <script>
+    // Codes this page claims. Space is stop; the rest are full-scale directions.
+    const driveCodes = new Set([
+      "KeyW", "KeyA", "KeyS", "KeyD",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "Space",
+    ]);
+
+    // Keys and on-screen buttons currently held. Blur clears both so a lost keyup cannot stick.
+    const keys = new Set();
+    const pointer = new Set();
+    const status = document.getElementById("status");
+    let socket = null;
+    let refused = false;
+    let focused = true;
+
+    // Standard mapping: axis 0 is left-stick X, axis 1 is left-stick Y. Null when no pad is visible.
+    function samplePad() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = pads[0];
+      if (!pad || pad.axes.length < 2) {
+        return null;
+      }
+      return {
+        axes: [pad.axes[0], pad.axes[1]],
+        buttons: pad.buttons.map((button) => button.pressed),
+      };
+    }
+
+    // Snapshot sent to the laptop. An unfocused window sends nothing held, including the stick.
+    function payload() {
+      if (!focused) {
+        return { keys: [], pointer: [], axes: null, padButtons: [] };
+      }
+      const pad = samplePad();
+      return {
+        keys: Array.from(keys),
+        pointer: Array.from(pointer),
+        axes: pad ? pad.axes : null,
+        padButtons: pad ? pad.buttons : [],
+      };
+    }
+
+    // Push the snapshot if the socket is up. The laptop keeps the latest one.
+    function send() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      socket.send(JSON.stringify(payload()));
+    }
+
+    // Open the single driving socket. A refused tab does not try again.
+    function connect() {
+      if (refused) {
+        return;
+      }
+      if (socket && socket.readyState !== WebSocket.CLOSED) {
+        return;
+      }
+      socket = new WebSocket("ws://" + location.host + "/drive");
+      socket.addEventListener("open", () => {
+        status.textContent = "driving";
+        send();
+      });
+      socket.addEventListener("message", (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch (error) {
+          return;
+        }
+        if (data.type === "error") {
+          refused = true;
+          status.textContent = data.message;
+        }
+      });
+      socket.addEventListener("close", () => {
+        socket = null;
+        if (refused) {
+          return;
+        }
+        status.textContent = "reconnecting";
+        setTimeout(connect, 1000);
+      });
+    }
+
+    // Track drive keys. preventDefault keeps arrows and space from scrolling the page.
+    window.addEventListener("keydown", (event) => {
+      if (!driveCodes.has(event.code)) {
+        return;
+      }
+      event.preventDefault();
+      keys.add(event.code);
+      send();
+    });
+    window.addEventListener("keyup", (event) => {
+      if (!driveCodes.has(event.code)) {
+        return;
+      }
+      keys.delete(event.code);
+      send();
+    });
+
+    // Leaving the window drops held keys. The stick is suppressed until focus returns.
+    window.addEventListener("blur", () => {
+      focused = false;
+      keys.clear();
+      pointer.clear();
+      send();
+    });
+    window.addEventListener("focus", () => {
+      focused = true;
+    });
+
+    // On-screen buttons are the same directions as the keys, held only while the pointer is down.
+    function holdDirection(event) {
+      pointer.add(event.currentTarget.dataset.direction);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // Capture can fail; pointerup on the button still releases the direction.
+      }
+      send();
+    }
+    function releaseDirection(event) {
+      pointer.delete(event.currentTarget.dataset.direction);
+      send();
+    }
+    for (const button of document.querySelectorAll("button[data-direction]")) {
+      button.addEventListener("pointerdown", holdDirection);
+      button.addEventListener("pointerup", releaseDirection);
+      button.addEventListener("pointercancel", releaseDirection);
+    }
+
+    // About 20 snapshots a second, so a released stick is not stuck waiting on a key event.
+    setInterval(send, 50);
+    connect();
+  </script>
+</body>
+</html>

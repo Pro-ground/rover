@@ -16,14 +16,14 @@ Full autonomous driving capability: motor control, sensor polling, and navigatio
 **WiFi networking** for joystick control and telemetry from a PC  
 **Bluetooth** for local wireless control
 
-The rover runs MicroPython firmware on an ESP32 and communicates with a PC control surface over WiFi (WebSocket).
+The controller runs MicroPython on an ESP32. A page on the laptop shows the camera and sends wheel speeds to the controller over UDP. The camera board runs a separate C++ program, built with PlatformIO, that serves a live HTTP video stream.
 
 ## Capabilities
 
 | Capability | Status |
 |---|---|
-| WiFi remote control | Planned |
-| Live camera feed | Planned |
+| WiFi remote control | Localhost page on this PC |
+| Live camera feed | Working on the CAM board (HTTP stream) |
 | GPS navigation | Planned |
 | Obstacle avoidance | Planned |
 | LoRa telemetry | Planned |
@@ -40,7 +40,7 @@ The rover runs MicroPython firmware on an ESP32 and communicates with a PC contr
 - **GPS:** U-blox NEO-6M
 - **Ultrasonic Sensor:** HC-SR04
 - **LoRa:** SX1276 (868/915MHz)
-- **Power:** 18650 Li-ion cell(s), TP4056 charger, DC-DC buck converter (5V/3A), XT60 connector
+- **Power:** Lipo Battery 5200mAh 7.4V 50C T Plug, TP4056 charger, DC-DC buck converter (5V/3A), XT60 connector
 
 ## Software
 
@@ -49,66 +49,118 @@ The rover runs MicroPython firmware on an ESP32 and communicates with a PC contr
 - Enables forward, reverse, left/right turn, pivot turn, and differential steering
 - Two motors per board share a thermal budget — adequate for continuous operation at TT motor current levels
 
-### Firmware (ESP32)
+### Firmware
 
-MicroPython running on ESP32 with modular firmware.
+- **Controller:** MicroPython. The app is `esp32Controller/src/main.py`. Shared Wi-Fi helpers live in `shared/wifi/`.
+- **CAM:** C++ (Arduino framework) in `esp32CAM/`, built and uploaded with PlatformIO. It starts the OV2640, joins a saved network, and serves a browser page with an MJPEG stream at `/stream`. The network name and password are stored in the chip’s NVS, not in the source.
 
 ## Development
 
-Two boards, two jobs: the **controller** (ESP32 CH340) runs motors and sensors; the **CAM** (Freenove ESP32-CAM with PSRAM) runs the camera. Python app files live in git. MicroPython itself is a firmware image you flash once (or after a brick). Credentials stay on the device as `wifi.dat` and are never copied from this repo.
+Two boards, two jobs, two toolchains.
 
-Use the project venv so you get a complete `esptool` and `mpremote`:
+- **Controller** (ESP32 CH340): motors and sensors. MicroPython. Python files live in git; the interpreter is a firmware image you flash once (or after a brick). Wi-Fi credentials stay on the device as `wifi.dat` and are never copied from this repo.
+- **CAM** (Freenove ESP32-CAM with PSRAM): the camera. C++ built with [PlatformIO](https://platformio.org/). There is no MicroPython image and no `deploy.sh` for this board. The sketch asks for the network over serial once, then keeps the name and password in the chip’s NVS. A normal upload leaves that storage in place.
+
+Commands below assume a bash shell and are meant to be copied onto any machine. `$PORT` is the serial device for the board you are talking to right now. Examples: Linux `/dev/ttyUSB0` or `/dev/ttyACM0`, macOS `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*`, Windows `COM3`. Do not assume `/dev/ttyUSB0` when both boards are plugged in. Set it again when you switch boards.
+
+On Linux your user must be in the `dialout` group (`sudo usermod -aG dialout $USER`, then log out and back in). Use a **data** USB cable.
+
+### PlatformIO on the CAM
+
+Install the PlatformIO CLI with `pip install platformio`, or install the PlatformIO IDE extension. The commands use `pio`. If the shell cannot find it, the IDE install’s binary is `$HOME/.platformio/penv/bin/pio` on Linux and macOS, and `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` on Windows. Call that path, or add its directory to `PATH`.
+
+List serial ports and set `PORT` to the CAM. With both boards plugged in, the descriptions in this list are what separate them:
 
 ```bash
-cd ~/Code/robotics/rover
+pio device list
+export PORT=/dev/ttyUSB0
+```
+
+Run the rest from the CAM project so PlatformIO reads `esp32CAM/platformio.ini`. The first build downloads the Espressif toolchain; later builds reuse it.
+
+```bash
+cd esp32CAM
+```
+
+**Build and upload.** This replaces the camera program. It does not erase the saved Wi-Fi.
+
+```bash
+pio run -t upload --upload-port "$PORT"
+```
+
+`pio run` alone compiles and does not touch the board. Close the serial monitor before uploading; it holds the same port.
+
+CAM serial notes, for upload and for the erase command below:
+
+- Disconnect extra UART wiring first. Those pins share the bootloader serial path, so a second UART on TX/RX often makes the upload fail.
+- If the chip does not enter download mode, hold **IO0** low (BOOT), tap reset, and retry. Release IO0 after the tool connects.
+
+**Serial monitor.** This is the connection between your computer and the running sketch. `115200` matches `Serial.begin` in the sketch and `monitor_speed` in `platformio.ini`. `--echo` prints what you type locally, so you can see the network name. The board itself does not repeat the password.
+
+```bash
+pio device monitor --port "$PORT" --baud 115200 --echo
+```
+
+Open the monitor, then press **reset** on the board. The prompt and the “camera ready” line are printed only at startup, so a monitor attached later will sit there until the next reset.
+
+- Nothing saved yet: the board asks for the network name (1–32 characters), then the password (8–63 characters). They are stored on the chip and reused on later boots.
+- Joined: the log ends with `Camera Ready! Use 'http://<address>'`. Open that URL in a browser on the same network. The page shows the live stream from `/stream`.
+- **Ctrl-C** closes the monitor.
+
+**Change or forget the network** after one has been saved, including while the board is still trying to join. In that same monitor, type this and press Enter. The board clears its saved network and reboots into the prompt. During the very first prompt, before anything is stored, the same line only cancels what you are typing:
+
+```text
+wifi-clear
+```
+
+**Erase the NVS partition from the PC** when the sketch cannot run, or when you want the stored network gone without using the serial command. On the default Arduino partition table for this 4MB board, NVS starts at `0x9000` and is `0x5000` bytes (20 KiB). That is the region `Preferences` uses for the network name and password. The command erases only that region, not the uploaded program. Those two numbers belong to the default table (`nvs` at `0x9000`, size `0x5000`). If `platformio.ini` is later given a different partition table, read the new NVS offset and size before reusing this command.
+
+```bash
+pio pkg exec -p tool-esptool -- esptool --chip esp32 --port "$PORT" erase-region 0x9000 0x5000
+```
+
+Reset the board, open the monitor again, and enter the network.
+
+### Controller toolchain
+
+The controller uses `esptool` and `mpremote` from the project virtualenv, not PlatformIO. From the repository root:
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install esptool mpremote
 ```
 
-Your user must be in the `dialout` group (`sudo usermod -aG dialout $USER`, then log out and back in). Plug in a **data** USB cable and find the port:
+Find the controller’s port, then point `PORT` at it:
 
 ```bash
 ls /dev/ttyUSB* /dev/ttyACM*
 .venv/bin/mpremote connect list
+export PORT=/dev/ttyUSB0
 ```
 
-Set `PORT` explicitly. Do not assume `/dev/ttyUSB0` when both boards are plugged in.
+`id:…` values from `mpremote connect list` are valid in `PORT`.
 
-### Flash the board
+### Flash MicroPython (controller only)
 
-Flashing replaces the MicroPython **interpreter**. It is not how you push a Python change. Erase first, then write the image for that board.
+Flashing replaces the MicroPython **interpreter**. It is not how you push a Python change. Erase first, then write the image.
 
-**Controller** (classic ESP32 / WROOM, no extra PSRAM). Use a generic image from [ESP32 / WROOM](https://micropython.org/download/ESP32_GENERIC/), for example `ESP32_GENERIC-20260824-v1.29.0.bin`:
+Use a generic image from [ESP32 / WROOM](https://micropython.org/download/ESP32_GENERIC/), for example `ESP32_GENERIC-20260824-v1.29.0.bin` (classic ESP32 / WROOM, no extra PSRAM):
 
 ```bash
 .venv/bin/esptool --chip esp32 --port "$PORT" erase-flash
 .venv/bin/esptool --chip esp32 --port "$PORT" --baud 460800 write-flash 0x1000 ESP32_GENERIC-20260824-v1.29.0.bin
 ```
 
-**CAM.** Stock MicroPython has no `import camera`. This board uses the compiled firmware from [lemariva/micropython-camera-driver](https://github.com/lemariva/micropython-camera-driver), which adds OV2640 support (PSRAM framebuffer). Download a `.bin` from that repo’s `firmware` folder (this project has used `micropython_camera_feeeb5ea3_esp32_idf4_4.bin`). Firmware images are gitignored; keep a local copy under `esp32CAM/`.
+After a successful write, reset the board. You should get a MicroPython REPL.
 
-```bash
-.venv/bin/esptool --chip esp32 --port "$PORT" erase-flash
-.venv/bin/esptool --chip esp32 --port "$PORT" write-flash -z 0x1000 micropython_camera_feeeb5ea3_esp32_idf4_4.bin
-```
-
-CAM-specific notes:
-
-- Disconnect extra UART wiring to the CAM before flashing. Those pins share the bootloader serial path; a second UART on TX/RX will often make `esptool` fail even if a running `main.py` still prints.
-- Many CAM boards need **IO0 held low** (BOOT) through reset if auto-download does not work. Release IO0 after the chip connects.
-- After a successful write, reset the board. You should get a MicroPython REPL. On the CAM, `import camera` must succeed.
-
-More detail on that camera firmware is in the [driver README](https://github.com/lemariva/micropython-camera-driver) and the [install tutorial](https://lemariva.com/blog/2022/01/micropython-upgraded-support-cameras-m5camera-esp32-cam-etc).
-
-### Mount a folder (iterate without copying)
+### Mount a folder (controller, iterate without copying)
 
 `mpremote mount` exposes a laptop folder to the board as `/remote` over USB. Save in the editor, then soft-reset so the board re-imports those files. Nothing is written to flash until you deploy.
 
-Mount the board’s `src/` tree (that is where `main.py` and, on the CAM, `camera/` live):
+Mount the controller’s `src/` tree (that is where `main.py` lives). From the repository root:
 
 ```bash
-.venv/bin/mpremote connect "$PORT" mount esp32CAM/src repl
 .venv/bin/mpremote connect "$PORT" mount esp32Controller/src repl
 ```
 
@@ -118,25 +170,41 @@ In the REPL, **Ctrl-D** soft-resets and runs `main.py` from the mounted folder. 
 
 Unplug USB or exit `mpremote` and the mount is gone. For a rover that must boot without a PC, deploy.
 
-### Deploy code (copy onto flash)
+### Deploy controller code (copy onto flash)
 
-Each board folder has a script that copies **that** board’s payload and leaves `wifi.dat` alone. `PORT` is required.
+`esp32Controller/deploy.sh` copies that board’s payload and leaves `wifi.dat` alone. It reads `$PORT`. From the repository root (if the shell is still in `esp32CAM`, `cd ..` first):
 
 ```bash
-PORT=/dev/ttyUSB0 ./esp32CAM/deploy.sh
-PORT=/dev/ttyACM0 ./esp32Controller/deploy.sh
+./esp32Controller/deploy.sh
 ```
 
-What lands on the device:
+What lands on the controller:
 
 | In the repo | On the board |
 |---|---|
-| `esp32CAM/src/main.py` or `esp32Controller/src/main.py` | `/main.py` |
+| `esp32Controller/src/main.py` | `/main.py` |
 | `shared/wifi/` | `/lib/wifi/` |
-| `esp32CAM/src/camera/` (CAM only) | `/camera/` |
 | `wifi.dat` (created on the board by the setup portal) | left untouched |
 
-The built-in `camera` module still comes from the lemariva firmware. `esp32CAM/src/camera/` is the Python wrapper around it. `id:…` values from `mpremote connect list` are valid in `PORT`.
+After deploy, reset the board. It will run `/main.py` from flash on every boot. The motors stay off until a drive command arrives.
 
-After deploy, reset the board. It will run `/main.py` from flash on every boot.
+### Control surface
+
+The laptop page shows the camera stream and drives while a key, an on-screen button, or an Xbox control is held. Releasing them stops the rover. Closing the tab does too. The controller also stops if no speed packet arrives for about a quarter of a second.
+
+Install the page's library once, into the project virtualenv from the repository root:
+
+```bash
+.venv/bin/pip install aiohttp
+```
+
+Both boards join the same network as the laptop. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. Then:
+
+```bash
+.venv/bin/python -m control_surface --camera-url http://CAM_IP --controller-host CONTROLLER_IP
+```
+
+The process listens only on `http://127.0.0.1:8765`, opens that page, and sends speeds to the controller on UDP port 9000. A second browser tab is refused while one tab is already driving.
+
+Deploy the controller with `./esp32Controller/deploy.sh` before expecting those packets. The camera firmware is unchanged.
 

@@ -1,38 +1,29 @@
+// esp_camera: Espressif's camera driver. It configures the sensor and grabs frames.
 #include "esp_camera.h"
+// WiFi: the station interface. Used here only to print the address once the server is up.
 #include <WiFi.h>
-//
-// WARNING!!! PSRAM IC required for UXGA resolution and high JPEG quality
-//            Ensure ESP32 Wrover Module or other board with PSRAM is selected
-//            Partial images will be transmitted if image exceeds buffer size
-//
+// wifi_store: loads the network from the chip, or asks for it on the serial port.
+#include "wifi_store.h"
 
-// Select camera model
-#define CAMERA_MODEL_WROVER_KIT // Has PSRAM
+// This Freenove board's OV2640 needs PSRAM for a full frame buffer.
+// A frame larger than that buffer is sent in pieces.
+#define CAMERA_MODEL_WROVER_KIT
 
+// camera_pins.h: GPIO numbers for the camera model selected above.
 #include "camera_pins.h"
-
-const char* ssid     = "********";   //input your wifi name
-const char* password = "********";   //input your wifi passwords
 
 camera_config_t config;
 void camera_init();
 void startCameraServer();
 
+// Start the sensor, join the saved network, then serve the video page.
 void setup() {
   Serial.begin(115200);
   Serial.setDebugOutput(true);
   Serial.println();
 
   camera_init();
-
-  WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("");
-  Serial.println("WiFi connected");
-
+  wifi_connect_with_stored_credentials();
   startCameraServer();
 
   Serial.print("Camera Ready! Use 'http://");
@@ -40,12 +31,15 @@ void setup() {
   Serial.println("' to connect");
 }
 
+// The camera server runs on its own tasks. This loop only listens for wifi-clear.
 void loop() {
-  // put your main code here, to run repeatedly:
-  delay(10000);
+  wifi_poll_clear_command();
+  delay(50);
 }
 
+// Apply this board's pin map and frame size, then start the sensor.
 void camera_init() {
+  // Clock pins, data pins, and a QVGA JPEG frame stored in PSRAM.
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
   config.pin_d0 = Y2_GPIO_NUM;
@@ -72,7 +66,7 @@ void camera_init() {
   config.jpeg_quality = 10;
   config.fb_count = 1;
   
-  // camera init
+  // Start the sensor. If this chip cannot do JPEG, try a raw RGB565 frame instead.
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
     if(err==ESP_ERR_NOT_SUPPORTED){
@@ -85,8 +79,8 @@ void camera_init() {
     }
   }
 
+  // Match mirror, flip, and color to the sensor that answered.
   sensor_t * s = esp_camera_sensor_get();
-  // drop down frame size for higher initial frame rate
   uint16_t pid = s->id.PID;
   if(pid == OV2640_PID){
     s->set_hmirror(s, 1);

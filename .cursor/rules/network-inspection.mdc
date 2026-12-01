@@ -1,0 +1,42 @@
+---
+description: Pause and discuss before any command that prints this machine's network or connection state
+alwaysApply: true
+---
+
+# Discuss before network inspection
+
+Commands that print this machine's network or connections are uploaded with the chat. Do not run them until the user has agreed to the exact command. The user will usually run it and paste only the parts they choose.
+
+## Stop and discuss first
+
+Before any shell command, file read, or subagent step whose purpose or output is local network state, stop. In the reply, state:
+
+1. The exact command (or file path).
+2. What it will print (interfaces, routes, sockets, peers, DNS, headers, hostnames).
+3. Why that information is needed for the task.
+
+Then wait. Do not run the command in the same turn. Do not approximate it with another tool that prints the same facts.
+
+## Commands in this class
+
+Includes, and is not limited to:
+
+- Socket and process listings: `lsof`, `ss`, `netstat`
+- Links, routes, DNS, and connection managers: `ip`, `ifconfig`, `nmcli`, `networkctl`, `resolvectl`, `iw`, `hostname -I`
+- Discovery and capture: `nmap`, `arp`, `tcpdump`, `tshark`, reads of `/proc/net/*`
+- HTTP clients used to probe or print connection details: `curl`, `wget`, and similar flags that show URLs, resolved addresses, headers, or reachability
+
+Ordinary package installs and git fetches are fine when they are not being used to inspect or print network state.
+
+## Example
+
+```text
+❌ BAD — runs the command, then explains
+lsof -i -P -n
+
+✅ GOOD — proposes it and waits
+I need to see which process is bound to port 8080.
+Command: lsof -iTCP:8080 -sTCP:LISTEN -P -n
+This prints the PID, user, and local address for listeners on that port.
+I have not run it. Run it yourself and paste what you want me to use, or tell me to run it.
+```
