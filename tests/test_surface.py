@@ -30,6 +30,7 @@ class AddressTests(unittest.TestCase):
     def test_page_contains_the_stream_url_once(self):
         page = render_page("http://10.1.2.3/stream")
         self.assertIn('src="http://10.1.2.3/stream"', page)
+        self.assertIn("rotate(90deg)", page)
         self.assertNotIn("{{stream_url}}", page)
 
     # A quote in the URL stays inside the src attribute as text.

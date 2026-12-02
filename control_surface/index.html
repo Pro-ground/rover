@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,56 +13,81 @@
       color: #1c1c1c;
       background: #f4f4f4;
     }
+
     main {
       max-width: 960px;
       margin: 0 auto;
       padding: 16px;
     }
+
     h1 {
       font-size: 1.25rem;
       font-weight: 500;
       margin: 0 0 8px;
     }
+
     #status {
       min-height: 1.4em;
       margin: 0 0 12px;
     }
-    img {
-      display: block;
-      width: 100%;
-      min-height: 240px;
+
+    /* The camera is mounted sideways. The frame is portrait; the picture is a 4:3
+       landscape stream turned clockwise so it fills that frame. */
+    .camera-frame {
+      position: relative;
+      width: min(100%, 480px);
+      aspect-ratio: 3 / 4;
+      overflow: hidden;
       background: #111;
     }
+
+    .camera-frame img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% * 4 / 3);
+      max-width: none;
+      height: auto;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+
     .pad {
       display: grid;
       gap: 8px;
       max-width: 360px;
       margin-top: 12px;
     }
+
     .row {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       gap: 8px;
     }
+
     button {
       font: inherit;
       padding: 16px;
       border: 1px solid #888;
       background: #fff;
     }
+
     button:active {
       background: #d9d9d9;
     }
+
     p.hint {
       max-width: 40rem;
     }
   </style>
 </head>
+
 <body>
   <main>
     <h1>Rover</h1>
     <p id="status" role="status">connecting</p>
-    <img id="camera" alt="Rover camera" src="{{stream_url}}">
+    <div class="camera-frame">
+      <img id="camera" alt="Rover camera" src="{{stream_url}}">
+    </div>
     <div class="pad">
       <button type="button" data-direction="forward">Forward</button>
       <div class="row">
@@ -216,4 +242,5 @@
     connect();
   </script>
 </body>
+
 </html>
