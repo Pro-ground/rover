@@ -26,12 +26,13 @@ PWM_HZ = 20000
 # Full-scale duty for machine.PWM.duty_u16. Zero is the electrical off used by stop.
 DUTY_FULL = 65535
 
-# A pins are the left pair, B pins the right pair, on both the front and rear driver.
-# Each tuple is (forward pin, reverse pin), matching the old digital wiring:
-# forward was pin 1 high and pin 2 low.
-LEFT_FRONT = (12, 13)
+
+# Each tuple is (forward pin, reverse pin): the first pin drives the wheel forward.
+# The front connectors are crossed on the chassis. A one-pin test showed 12/13 is
+# the right-front wheel and 14/27 is the left-front wheel.
+RIGHT_FRONT = (12, 13)
 LEFT_REAR = (25, 26)
-RIGHT_FRONT = (14, 27)
+LEFT_FRONT = (14, 27)
 RIGHT_REAR = (32, 33)
 
 # Filled in by setup_motors. Empty until then, so stop is safe during early failure.
