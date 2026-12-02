@@ -20,6 +20,9 @@ compile_commands.json
 # Credentials copied off a device
 wifi.dat
 
+# This machine's camera and controller addresses
+.env
+
 # Editor and OS leftovers
 *.bak
 .DS_Store

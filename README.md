@@ -198,11 +198,20 @@ The control page uses the same virtualenv as the controller tools. If `requireme
 .venv/bin/pip install -r requirements.txt
 ```
 
-Both boards join the same network as the laptop. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. Then:
+Both boards join the same network as the laptop. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. Put those in a file named `.env` in the repository root:
+
+```text
+ROVER_CAMERA_URL=http://192.168.1.20
+ROVER_CONTROLLER_HOST=192.168.1.21
+```
+
+`.env` is not committed. From the repository root:
 
 ```bash
-.venv/bin/python -m control_surface --camera-url http://CAM_IP --controller-host CONTROLLER_IP
+.venv/bin/python -m control_surface
 ```
+
+`--camera-url` and `--controller-host` override `.env` for a single run. The same two names, if already exported in the shell, override the file.
 
 The process listens only on `http://127.0.0.1:8765`, opens that page, and sends speeds to the controller on UDP port 9000. A second browser tab is refused while one tab is already driving.
 
