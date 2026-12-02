@@ -1,4 +1,5 @@
 # Packages for the project virtualenv. PlatformIO is a separate install.
+--require-virtualenv
 aiohttp
 esptool
 mpremote
