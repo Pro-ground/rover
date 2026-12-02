@@ -11,6 +11,9 @@ __pycache__/
 # MicroPython firmware images (large; keep on disk, flash locally)
 *.bin
 
+# Clang compilation database. PlatformIO generates this, and it records absolute paths on this machine.
+compile_commands.json
+
 # Compiled bytecode for the boards
 *.mpy
 
