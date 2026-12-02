@@ -1,10 +1,10 @@
-# The file where router SSIDs and passwords are stored.
-# There is no encryption, it's just a plain text archive.
-# Be aware of this security problem!
-WIFI_CREDENTIALS = "wifi.dat"
+# Router names and passwords on the board, at a fixed path.
+# A relative name would follow the current directory, so a mounted REPL and a
+# flash boot would open two different files. Plain text, not encrypted.
+WIFI_CREDENTIALS = "/wifi.dat"
 
 
-# Overwrite wifi.dat with SSID;password lines. Passwords are stored in plain text.
+# Overwrite /wifi.dat with SSID;password lines. Passwords are stored in plain text.
 def write_credentials(profiles):
     lines = []
     for ssid, password in profiles.items():
@@ -13,7 +13,7 @@ def write_credentials(profiles):
         file.write("".join(lines))
 
 
-# Load saved networks from wifi.dat into a dict. Missing file means "no profiles yet".
+# Load saved networks from /wifi.dat into a dict. A missing file means no profiles yet.
 def read_credentials(debug=False):
     lines = []
     try:

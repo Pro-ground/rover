@@ -80,7 +80,7 @@ def _handle_root(client, radio):
     client.close()
 
 
-# Handle the form POST: decode ssid/password, try to join, and save wifi.dat on success.
+# Handle the form POST: decode ssid/password, try to join, and save /wifi.dat on success.
 def _handle_configure(client, request, radio, debug):
     parsed = http.form_credentials(request, debug)
     if parsed:

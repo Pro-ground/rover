@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy this board's firmware over USB. Does not touch wifi.dat on the device.
+# Copy this board's firmware over USB. Does not touch /wifi.dat on the device.
 set -euo pipefail
 
 # PORT: this board's serial device or mpremote id. Never default ttyUSB0 — both boards may be plugged in.

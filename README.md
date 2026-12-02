@@ -1,64 +1,32 @@
 # Rover
 
-A 4-wheel skid-steer ground rover built as a learning platform for autonomous navigation, sensor fusion, and remote control. Designed as a modular learning project covering embedded systems, motor control, wireless communication, and perception.
+A 4-wheel skid-steer rover driven from a page on the laptop, with a live camera beside the controls. The project is a way to learn motor control, Wi-Fi on a microcontroller, and a small remote-control loop.
 
-## Overview
+## What it does
 
-This rover is a compact, 4-wheel independent drive platform capable of:
+Hold a key, an on-screen button, or the left stick of an Xbox pad to drive. Releasing it stops the rover. The same page shows the camera.
 
-Full autonomous driving capability: motor control, sensor polling, and navigation logic.  
-**Manual remote control** via WiFi joystick/keyboard from a PC.  
-**Live video streaming** from an on-board ESP32-CAM
-**GPS waypoint navigation** for autonomous outdoor driving
-**Obstacle avoidance** using ultrasonic sensor data
-**Long-range telemetry** via LoRa (1–10km) for remote monitoring and command
-**Skid-steer maneuvering**: forward, reverse, pivot turns, and differential steering 
-**WiFi networking** for joystick control and telemetry from a PC  
-**Bluetooth** for local wireless control
+The controller is an ESP32 running MicroPython. It applies left and right wheel speeds from UDP packets and turns the motors off if those packets stop. The camera is a second ESP32 and serves an MJPEG stream over HTTP. The browser talks only to the laptop. The laptop sends driving commands to the controller and leaves the picture as a direct link to the camera.
 
-The controller runs MicroPython on an ESP32. A page on the laptop shows the camera and sends wheel speeds to the controller over UDP. The camera board runs a separate C++ program, built with PlatformIO, that serves a live HTTP video stream.
-
-## Capabilities
-
-| Capability | Status |
-|---|---|
-| WiFi remote control | Localhost page on this PC |
-| Live camera feed | Working on the CAM board (HTTP stream) |
-| GPS navigation | Planned |
-| Obstacle avoidance | Planned |
-| LoRa telemetry | Planned |
-| Autonomous waypoint driving | Planned |
+Both wheels on a side share one speed, so the rover can go forward, back, and pivot.
 
 ## Hardware
 
-## Actuation
-
-- **Main Controller:** ESP32 CH340 Type-C Development Board
-- **Camera:** Freenove ESP32-CAM (8MB PSRAM)
-- **Motor Drivers:** 2× DRV8833 Dual H-Bridge (4-wheel skid steer)
-- **Motors:** 4× 3–6V DC TT Motors (200 RPM)
-- **GPS:** U-blox NEO-6M
-- **Ultrasonic Sensor:** HC-SR04
-- **LoRa:** SX1276 (868/915MHz)
-- **Power:** Lipo Battery 5200mAh 7.4V 50C T Plug, TP4056 charger, DC-DC buck converter (5V/3A), XT60 connector
+- **Controller:** ESP32 CH340 Type-C development board. Wheel pins are the four pairs at the top of `esp32Controller/src/main.py`. The front connectors are crossed on the chassis; the comment there records which pair is which wheel.
+- **Camera:** Freenove ESP32-CAM with 8MB PSRAM, mounted sideways.
+- **Motor drivers:** 2× DRV8833 dual H-bridge. About 1.5A continuous and 2.2A peak per channel. A TT motor stalls around 1A, and the two motors on one board share that board's heat.
+- **Motors:** 4× 3–6V DC TT motors, 200 RPM.
+- **Power:** 7.4V 5200mAh LiPo, TP4056 charger, 5V/3A buck converter, XT60 connector. USB powers the controller's logic. The motor drivers need the battery.
 
 ## Software
 
-- **1.5A continuous, 2.2A peak** per channel — comfortably handles TT motor stall current (~1A)
-- Direction control + PWM speed per channel
-- Enables forward, reverse, left/right turn, pivot turn, and differential steering
-- Two motors per board share a thermal budget — adequate for continuous operation at TT motor current levels
-
-### Firmware
-
-- **Controller:** MicroPython. The app is `esp32Controller/src/main.py`. Shared Wi-Fi helpers live in `shared/wifi/`.
-- **CAM:** C++ (Arduino framework) in `esp32CAM/`, built and uploaded with PlatformIO. It starts the OV2640, joins a saved network, and serves a browser page with an MJPEG stream at `/stream`. The network name and password are stored in the chip’s NVS, not in the source.
+- **Controller:** MicroPython. The app is `esp32Controller/src/main.py`. Shared Wi-Fi helpers live in `shared/wifi/`. The saved network is `/wifi.dat` on the board, plain text, and it is not in this repo.
+- **Camera:** C++ (Arduino framework) in `esp32CAM/`, built and uploaded with PlatformIO. It starts the OV2640, joins a saved network, and serves a browser page with an MJPEG stream at `/stream`. The network name and password are stored in the chip’s NVS, not in the source.
+- **Laptop:** `control_surface/`. One page on `127.0.0.1`, plus the UDP sender. Dependencies are `requirements.txt`.
 
 ## Development
 
-Two boards, two jobs, two toolchains.
-
-- **Controller** (ESP32 CH340): motors and sensors. MicroPython. Python files live in git; the interpreter is a firmware image you flash once (or after a brick). Wi-Fi credentials stay on the device as `wifi.dat` and are never copied from this repo.
+- **Controller** (ESP32 CH340): motors. MicroPython. Python files live in git; the interpreter is a firmware image you flash once (or after a brick). Wi-Fi credentials stay on the device as `/wifi.dat` and are never copied from this repo.
 - **CAM** (Freenove ESP32-CAM with PSRAM): the camera. C++ built with [PlatformIO](https://platformio.org/). There is no MicroPython image and no `deploy.sh` for this board. The sketch asks for the network over serial once, then keeps the name and password in the chip’s NVS. A normal upload leaves that storage in place.
 
 Commands below assume a bash shell and are meant to be copied onto any machine. `$PORT` is the serial device for the board you are talking to right now. Examples: Linux `/dev/ttyUSB0` or `/dev/ttyACM0`, macOS `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*`, Windows `COM3`. Do not assume `/dev/ttyUSB0` when both boards are plugged in. Set it again when you switch boards.
@@ -168,11 +136,11 @@ In the REPL, **Ctrl-D** soft-resets and runs `main.py` from the mounted folder. 
 
 `shared/wifi` is not inside `src/`. Deploy wifi to `:lib/wifi` once (see below), or the board will not `import wifi` while only `src/` is mounted.
 
-Unplug USB or exit `mpremote` and the mount is gone. For a rover that must boot without a PC, deploy.
+Unplug USB or exit `mpremote` and the mount is gone. That also stops the program that was running from the mount. The listener does not keep going. Opening `mpremote` on a board that is already listening interrupts that program too. The copy that boots with no PC attached is the one written by deploy.
 
 ### Deploy controller code (copy onto flash)
 
-`esp32Controller/deploy.sh` copies that board’s payload and leaves `wifi.dat` alone. It reads `$PORT`. From the repository root (if the shell is still in `esp32CAM`, `cd ..` first):
+`esp32Controller/deploy.sh` copies that board’s payload and leaves `/wifi.dat` alone. A mounted session and a flash boot both open that same path. `esptool erase-flash` wipes it, because that erases the whole chip. The script reads `$PORT`. From the repository root (if the shell is still in `esp32CAM`, `cd ..` first):
 
 ```bash
 ./esp32Controller/deploy.sh
@@ -184,7 +152,7 @@ What lands on the controller:
 |---|---|
 | `esp32Controller/src/main.py` | `/main.py` |
 | `shared/wifi/` | `/lib/wifi/` |
-| `wifi.dat` (created on the board by the setup portal) | left untouched |
+| `/wifi.dat` (created on the board by the setup portal) | left untouched |
 
 After deploy, reset the board. It will run `/main.py` from flash on every boot. The motors stay off until a drive command arrives.
 
@@ -198,7 +166,7 @@ The control page uses the same virtualenv as the controller tools. If `requireme
 .venv/bin/pip install -r requirements.txt
 ```
 
-Both boards join the same network as the laptop. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. Put those in a file named `.env` in the repository root:
+Both boards and the laptop have to be on the same ordinary LAN. The ESP32 radios are 2.4 GHz. A guest network keeps the devices from seeing each other. A VPN works only when it still allows that LAN. On the camera serial log, copy the origin from `Camera Ready! Use 'http://<address>'` — do not include `/stream`. On the controller serial log, copy the IP from `controller address <ip>`. The numbers below are examples, not this rover's addresses. Put the printed ones in a file named `.env` in the repository root:
 
 ```text
 ROVER_CAMERA_URL=http://192.168.1.20
